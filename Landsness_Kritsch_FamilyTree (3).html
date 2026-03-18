@@ -4,9 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Landsness · Kritsch Family Saga</title>
-<!-- Leaflet real map -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cinzel+Decorative:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
@@ -784,102 +781,100 @@ window.addEventListener('resize', () => {
 });
 </script>
 <script>
-// ── Leaflet voyage map ──────────────────────────────────────────────────────
-window.addEventListener('load', function() {
-  // Jelsa, Rogaland, Norway
-  var jelsa = [59.1, 6.05];
-  // Stoughton, Wisconsin (where Scandinavian immigrants settled heavily)
-  var wisconsin = [42.92, -89.22];
+// ── Leaflet voyage map — loaded dynamically so it never crashes the page ──
+function initVoyageMap() {
+  try {
+    var jelsa     = [59.1,  6.05];
+    var wisconsin = [42.92, -89.22];
 
-  var map = L.map('voyage-map', {
-    zoomControl: true,
-    scrollWheelZoom: false,
-    attributionControl: true,
-  });
+    var map = L.map('voyage-map', {
+      zoomControl: false,
+      scrollWheelZoom: false,
+      attributionControl: true,
+      dragging: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+    });
 
-  // Fit bounds to show both points with padding
-  var bounds = L.latLngBounds([jelsa, wisconsin]).pad(0.18);
-  map.fitBounds(bounds);
+    var bounds = L.latLngBounds([jelsa, wisconsin]).pad(0.12);
+    map.fitBounds(bounds);
 
-  // Vintage-style map tiles from Stamen Watercolor via Stadia
-  L.tileLayer('https://tiles.stadiamaps.com/tiles/stamen_watercolor/{z}/{x}/{y}.jpg', {
-    attribution: '&copy; <a href="https://stadiamaps.com/">Stadia</a> &copy; <a href="https://stamen.com/">Stamen</a>',
-    maxZoom: 6,
-  }).addTo(map);
+    // OpenStreetMap tiles — no API key needed, always works
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 6,
+    }).addTo(map);
 
-  // Stamen Toner Labels overlay so place names show
-  L.tileLayer('https://tiles.stadiamaps.com/tiles/stamen_toner_labels/{z}/{x}/{y}.png', {
-    opacity: 0.55,
-    maxZoom: 6,
-    attribution: ''
-  }).addTo(map);
+    // Custom pins
+    var redIcon = L.divIcon({
+      className: '',
+      html: '<div style="width:14px;height:14px;background:#8b1a1a;border:2.5px solid #fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,0.6);"></div>',
+      iconSize: [14,14], iconAnchor: [7,7], popupAnchor: [0,-7]
+    });
+    var greenIcon = L.divIcon({
+      className: '',
+      html: '<div style="width:14px;height:14px;background:#2e5e28;border:2.5px solid #fff;border-radius:50%;box-shadow:0 1px 5px rgba(0,0,0,0.6);"></div>',
+      iconSize: [14,14], iconAnchor: [7,7], popupAnchor: [0,-7]
+    });
 
-  // Origin pin — red
-  var redIcon = L.divIcon({
-    className: '',
-    html: '<div style="width:14px;height:14px;background:#8b1a1a;border:2.5px solid #f5ead8;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.5);"></div>',
-    iconSize: [14,14], iconAnchor: [7,7]
-  });
-  // Destination pin — green
-  var greenIcon = L.divIcon({
-    className: '',
-    html: '<div style="width:14px;height:14px;background:#2e5e28;border:2.5px solid #f5ead8;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.5);"></div>',
-    iconSize: [14,14], iconAnchor: [7,7]
-  });
+    L.marker(jelsa, {icon: redIcon}).addTo(map)
+      .bindPopup('<b>Jelsa, Rogaland, Norway</b><br>Homeland of Thomas &amp; Bertha<br>Departed 1895').openPopup();
 
-  L.marker(jelsa, {icon: redIcon})
-    .addTo(map)
-    .bindTooltip('<b>Jelsa, Rogaland</b><br>Birthplace of Bertha<br>& homeland of Thomas', {permanent: false, direction:'right'});
+    L.marker(wisconsin, {icon: greenIcon}).addTo(map)
+      .bindPopup('<b>Wisconsin / Iowa, U.S.A.</b><br>Where the family settled<br>after crossing in 1895');
 
-  L.marker(wisconsin, {icon: greenIcon})
-    .addTo(map)
-    .bindTooltip('<b>Wisconsin / Iowa</b><br>Where the family settled<br>after immigrating in 1895', {permanent: false, direction:'left'});
-
-  // Great-circle-ish arc across the Atlantic using many intermediate points
-  function greatCirclePoints(lat1, lon1, lat2, lon2, n) {
-    var pts = [];
-    var toRad = Math.PI / 180;
-    var toDeg = 180 / Math.PI;
-    var φ1 = lat1 * toRad, λ1 = lon1 * toRad;
-    var φ2 = lat2 * toRad, λ2 = lon2 * toRad;
-    var d = 2 * Math.asin(Math.sqrt(
-      Math.pow(Math.sin((φ2-φ1)/2), 2) +
-      Math.cos(φ1)*Math.cos(φ2)*Math.pow(Math.sin((λ2-λ1)/2), 2)
-    ));
-    for (var i = 0; i <= n; i++) {
-      var f = i / n;
-      var A = Math.sin((1-f)*d) / Math.sin(d);
-      var B = Math.sin(f*d)     / Math.sin(d);
-      var x = A*Math.cos(φ1)*Math.cos(λ1) + B*Math.cos(φ2)*Math.cos(λ2);
-      var y = A*Math.cos(φ1)*Math.sin(λ1) + B*Math.cos(φ2)*Math.sin(λ2);
-      var z = A*Math.sin(φ1)              + B*Math.sin(φ2);
-      var φ = Math.atan2(z, Math.sqrt(x*x + y*y));
-      var λ = Math.atan2(y, x);
-      pts.push([φ * toDeg, λ * toDeg]);
+    // True great-circle arc
+    function greatCircle(lat1, lon1, lat2, lon2, n) {
+      var R = Math.PI / 180, D = 180 / Math.PI;
+      var f1=lat1*R, l1=lon1*R, f2=lat2*R, l2=lon2*R;
+      var d = 2*Math.asin(Math.sqrt(
+        Math.pow(Math.sin((f2-f1)/2),2) +
+        Math.cos(f1)*Math.cos(f2)*Math.pow(Math.sin((l2-l1)/2),2)));
+      var pts = [];
+      for (var i=0; i<=n; i++) {
+        var t=i/n;
+        var A=Math.sin((1-t)*d)/Math.sin(d), B=Math.sin(t*d)/Math.sin(d);
+        var x=A*Math.cos(f1)*Math.cos(l1)+B*Math.cos(f2)*Math.cos(l2);
+        var y=A*Math.cos(f1)*Math.sin(l1)+B*Math.cos(f2)*Math.sin(l2);
+        var z=A*Math.sin(f1)+B*Math.sin(f2);
+        pts.push([Math.atan2(z,Math.sqrt(x*x+y*y))*D, Math.atan2(y,x)*D]);
+      }
+      return pts;
     }
-    return pts;
+
+    var arc = greatCircle(jelsa[0],jelsa[1],wisconsin[0],wisconsin[1],80);
+
+    L.polyline(arc, {
+      color: '#8b1a1a', weight: 2.5,
+      dashArray: '8, 5', opacity: 0.9
+    }).addTo(map);
+
+  } catch(e) {
+    // If anything fails, show a fallback message — page never goes blank
+    var el = document.getElementById('voyage-map');
+    if (el) el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-family:serif;font-style:italic;color:#3a2808;font-size:12px;padding:16px;text-align:center;">Jelsa, Rogaland, Norway &rarr; Wisconsin &amp; Iowa, U.S.A.<br><br>~4,500 miles across the North Atlantic, 1895</div>';
   }
+}
 
-  var arcPoints = greatCirclePoints(jelsa[0], jelsa[1], wisconsin[0], wisconsin[1], 80);
+// Dynamically load Leaflet CSS + JS so a CDN failure never blanks the page
+(function() {
+  try {
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+    document.head.appendChild(css);
 
-  // Dashed gold route line
-  L.polyline(arcPoints, {
-    color: '#8b1a1a',
-    weight: 2.5,
-    dashArray: '7, 5',
-    opacity: 0.85,
-  }).addTo(map);
-
-  // Arrow at destination end
-  var endPt  = arcPoints[arcPoints.length - 1];
-  var prevPt = arcPoints[arcPoints.length - 3];
-  var arrowIcon = L.divIcon({
-    className: '',
-    html: '<div style="width:10px;height:10px;background:#8b1a1a;border-radius:50%;"></div>',
-    iconSize: [10,10], iconAnchor: [5,5]
-  });
-  L.marker(endPt, {icon: arrowIcon}).addTo(map);
-});
+    var js = document.createElement('script');
+    js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    js.onload = function() { initVoyageMap(); };
+    js.onerror = function() {
+      var el = document.getElementById('voyage-map');
+      if (el) el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;font-family:serif;font-style:italic;color:#3a2808;font-size:12px;padding:16px;text-align:center;">Jelsa, Rogaland, Norway &rarr; Wisconsin &amp; Iowa<br><br>~4,500 miles across the North Atlantic, 1895</div>';
+    };
+    document.body.appendChild(js);
+  } catch(e) {}
+})();
 </script>
 </body>
 </html>
